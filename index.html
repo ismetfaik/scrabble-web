@@ -10,8 +10,33 @@
     <div class="container">
         <header>
             <h1>Web Scrabble</h1>
+            <div class="multiplayer-controls" id="multiplayer-controls">
+                <div class="game-mode-selector">
+                    <button id="single-player-btn" class="mode-btn active">Single Player</button>
+                    <button id="multiplayer-btn" class="mode-btn">Multiplayer</button>
+                </div>
+                <div class="multiplayer-setup" id="multiplayer-setup" style="display: none;">
+                    <div class="connection-options">
+                        <button id="host-game-btn">Host Game</button>
+                        <div class="join-game">
+                            <input type="text" id="game-id-input" placeholder="Enter Game ID">
+                            <button id="join-game-btn">Join Game</button>
+                        </div>
+                    </div>
+                    <div class="game-link" id="game-link" style="display: none;">
+                        <p>Share this link with your friend:</p>
+                        <div class="link-container">
+                            <input type="text" id="share-link" readonly>
+                            <button id="copy-link-btn">Copy</button>
+                        </div>
+                    </div>
+                    <div class="connection-status" id="connection-status"></div>
+                </div>
+            </div>
             <div class="game-info">
+                <div class="current-player" id="current-player" style="display: none;">Turn: <span id="player-turn">You</span></div>
                 <div class="score">Score: <span id="score">0</span></div>
+                <div class="opponent-score" id="opponent-score" style="display: none;">Opponent: <span id="opponent-score-value">0</span></div>
                 <div class="tiles-left">Tiles left: <span id="tiles-left">100</span></div>
             </div>
         </header>
@@ -42,6 +67,7 @@
         </main>
     </div>
     
+    <script src="https://unpkg.com/peerjs@1.5.0/dist/peerjs.min.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

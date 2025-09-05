@@ -9,6 +9,17 @@ class ScrabbleGame {
         this.placedTiles = [];
         this.draggedTile = null;
         
+        // Multiplayer properties
+        this.isMultiplayer = false;
+        this.isHost = false;
+        this.peer = null;
+        this.connection = null;
+        this.gameId = null;
+        this.currentPlayer = 'player1'; // player1 or player2
+        this.playerId = 'player1'; // this player's ID
+        this.opponentScore = 0;
+        this.isMyTurn = true;
+        
         this.letterValues = {
             'A': 1, 'B': 3, 'C': 3, 'D': 2, 'E': 1, 'F': 4, 'G': 2, 'H': 4, 'I': 1,
             'J': 8, 'K': 5, 'L': 1, 'M': 3, 'N': 1, 'O': 1, 'P': 3, 'Q': 10, 'R': 1,
@@ -74,7 +85,9 @@ class ScrabbleGame {
         this.createBoard();
         this.fillPlayerRack();
         this.setupEventListeners();
+        this.setupMultiplayerEventListeners();
         this.updateDisplay();
+        this.checkUrlForGameId();
     }
     
     createBoard() {
@@ -271,6 +284,11 @@ class ScrabbleGame {
     }
     
     async submitWord() {
+        if (this.isMultiplayer && !this.isMyTurn) {
+            this.showMessage("It's not your turn!", 'error');
+            return;
+        }
+        
         if (this.placedTiles.length === 0) {
             this.showMessage('Please place at least one tile!', 'error');
             return;
@@ -297,8 +315,17 @@ class ScrabbleGame {
             
             this.placedTiles = [];
             this.fillPlayerRack();
-            this.updateDisplay();
             
+            if (this.isMultiplayer) {
+                this.switchTurns();
+                this.sendMessage({
+                    type: 'wordSubmitted',
+                    gameState: this.getGameState(),
+                    points: points
+                });
+            }
+            
+            this.updateDisplay();
             this.showMessage(`Word submitted! +${points} points`, 'success');
         }
     }
@@ -472,6 +499,271 @@ class ScrabbleGame {
         return hasVowel && !consonantClusters && !repeatedLetters;
     }
     
+    // Multiplayer Methods
+    setupMultiplayerEventListeners() {
+        document.getElementById('single-player-btn').addEventListener('click', () => this.switchToSinglePlayer());
+        document.getElementById('multiplayer-btn').addEventListener('click', () => this.switchToMultiplayer());
+        document.getElementById('host-game-btn').addEventListener('click', () => this.hostGame());
+        document.getElementById('join-game-btn').addEventListener('click', () => this.joinGame());
+        document.getElementById('copy-link-btn').addEventListener('click', () => this.copyGameLink());
+    }
+    
+    switchToSinglePlayer() {
+        this.isMultiplayer = false;
+        document.getElementById('single-player-btn').classList.add('active');
+        document.getElementById('multiplayer-btn').classList.remove('active');
+        document.getElementById('multiplayer-setup').style.display = 'none';
+        document.getElementById('current-player').style.display = 'none';
+        document.getElementById('opponent-score').style.display = 'none';
+        this.disconnectMultiplayer();
+        this.newGame();
+    }
+    
+    switchToMultiplayer() {
+        document.getElementById('single-player-btn').classList.remove('active');
+        document.getElementById('multiplayer-btn').classList.add('active');
+        document.getElementById('multiplayer-setup').style.display = 'block';
+        document.getElementById('current-player').style.display = 'block';
+        document.getElementById('opponent-score').style.display = 'block';
+    }
+    
+    async hostGame() {
+        this.gameId = this.generateGameId();
+        this.isHost = true;
+        this.isMultiplayer = true;
+        this.playerId = 'player1';
+        this.currentPlayer = 'player1';
+        this.isMyTurn = true;
+        
+        try {
+            this.peer = new Peer(this.gameId);
+            
+            this.peer.on('open', () => {
+                this.updateConnectionStatus('Waiting for player to join...');
+                this.showGameLink();
+            });
+            
+            this.peer.on('connection', (conn) => {
+                this.connection = conn;
+                this.setupConnectionHandlers();
+                this.updateConnectionStatus('Player connected! Starting game...');
+                
+                setTimeout(() => {
+                    this.startMultiplayerGame();
+                }, 1000);
+            });
+            
+            this.peer.on('error', (err) => {
+                console.error('Peer error:', err);
+                this.updateConnectionStatus('Connection error: ' + err.message);
+            });
+            
+        } catch (error) {
+            console.error('Failed to host game:', error);
+            this.updateConnectionStatus('Failed to host game');
+        }
+    }
+    
+    async joinGame() {
+        const gameId = document.getElementById('game-id-input').value.trim();
+        if (!gameId) {
+            this.showMessage('Please enter a game ID', 'error');
+            return;
+        }
+        
+        this.isMultiplayer = true;
+        this.isHost = false;
+        this.playerId = 'player2';
+        this.isMyTurn = false;
+        
+        try {
+            this.peer = new Peer();
+            
+            this.peer.on('open', () => {
+                this.connection = this.peer.connect(gameId);
+                this.setupConnectionHandlers();
+                this.updateConnectionStatus('Connecting to host...');
+            });
+            
+            this.peer.on('error', (err) => {
+                console.error('Peer error:', err);
+                this.updateConnectionStatus('Connection error: ' + err.message);
+            });
+            
+        } catch (error) {
+            console.error('Failed to join game:', error);
+            this.updateConnectionStatus('Failed to join game');
+        }
+    }
+    
+    setupConnectionHandlers() {
+        this.connection.on('open', () => {
+            this.updateConnectionStatus('Connected! Game starting...');
+            if (!this.isHost) {
+                this.startMultiplayerGame();
+            }
+        });
+        
+        this.connection.on('data', (data) => {
+            this.handleMultiplayerMessage(data);
+        });
+        
+        this.connection.on('close', () => {
+            this.updateConnectionStatus('Connection lost');
+            this.showMessage('Opponent disconnected', 'error');
+        });
+        
+        this.connection.on('error', (err) => {
+            console.error('Connection error:', err);
+            this.updateConnectionStatus('Connection error');
+        });
+    }
+    
+    handleMultiplayerMessage(data) {
+        switch (data.type) {
+            case 'gameState':
+                this.syncGameState(data.gameState);
+                break;
+            case 'wordSubmitted':
+                this.handleOpponentWordSubmitted(data);
+                break;
+            case 'turnPassed':
+                this.handleOpponentTurnPassed();
+                break;
+            case 'gameStarted':
+                this.syncInitialGameState(data.gameState);
+                break;
+        }
+    }
+    
+    startMultiplayerGame() {
+        this.newGame();
+        document.getElementById('multiplayer-setup').style.display = 'none';
+        this.updateConnectionStatus('Game in progress');
+        
+        if (this.isHost) {
+            this.sendMessage({
+                type: 'gameStarted',
+                gameState: this.getGameState()
+            });
+        }
+        
+        this.updateTurnDisplay();
+    }
+    
+    syncInitialGameState(gameState) {
+        this.board = gameState.board;
+        this.tileBag = gameState.tileBag;
+        this.playerRack = gameState.opponentRack || [];
+        this.score = gameState.opponentScore || 0;
+        this.opponentScore = gameState.playerScore || 0;
+        this.currentPlayer = gameState.currentPlayer;
+        this.isMyTurn = this.currentPlayer === this.playerId;
+        
+        this.updateBoardDisplay();
+        this.renderPlayerRack();
+        this.updateDisplay();
+        this.updateTurnDisplay();
+    }
+    
+    syncGameState(gameState) {
+        this.board = gameState.board;
+        this.opponentScore = gameState.playerScore;
+        this.currentPlayer = gameState.currentPlayer;
+        this.isMyTurn = this.currentPlayer === this.playerId;
+        
+        this.updateBoardDisplay();
+        this.updateDisplay();
+        this.updateTurnDisplay();
+    }
+    
+    sendMessage(message) {
+        if (this.connection && this.connection.open) {
+            this.connection.send(message);
+        }
+    }
+    
+    getGameState() {
+        return {
+            board: this.board,
+            tileBag: this.tileBag,
+            playerScore: this.score,
+            opponentScore: this.opponentScore,
+            currentPlayer: this.currentPlayer,
+            playerRack: this.playerId === 'player1' ? this.playerRack : null,
+            opponentRack: this.playerId === 'player2' ? this.playerRack : null
+        };
+    }
+    
+    generateGameId() {
+        return Math.random().toString(36).substring(2, 8).toUpperCase();
+    }
+    
+    showGameLink() {
+        const gameLink = `${window.location.origin}${window.location.pathname}?game=${this.gameId}`;
+        document.getElementById('share-link').value = gameLink;
+        document.getElementById('game-link').style.display = 'block';
+    }
+    
+    copyGameLink() {
+        const linkInput = document.getElementById('share-link');
+        linkInput.select();
+        document.execCommand('copy');
+        this.showMessage('Game link copied to clipboard!', 'success');
+    }
+    
+    checkUrlForGameId() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const gameId = urlParams.get('game');
+        if (gameId) {
+            document.getElementById('game-id-input').value = gameId;
+            this.switchToMultiplayer();
+        }
+    }
+    
+    updateConnectionStatus(status) {
+        document.getElementById('connection-status').textContent = status;
+    }
+    
+    updateTurnDisplay() {
+        const turnElement = document.getElementById('player-turn');
+        if (this.isMultiplayer) {
+            turnElement.textContent = this.isMyTurn ? 'Your turn' : "Opponent's turn";
+        } else {
+            turnElement.textContent = 'You';
+        }
+    }
+    
+    disconnectMultiplayer() {
+        if (this.connection) {
+            this.connection.close();
+            this.connection = null;
+        }
+        if (this.peer) {
+            this.peer.destroy();
+            this.peer = null;
+        }
+        this.isMultiplayer = false;
+        this.isHost = false;
+        this.gameId = null;
+    }
+    
+    switchTurns() {
+        this.currentPlayer = this.currentPlayer === 'player1' ? 'player2' : 'player1';
+        this.isMyTurn = this.currentPlayer === this.playerId;
+        this.updateTurnDisplay();
+    }
+    
+    handleOpponentWordSubmitted(data) {
+        this.syncGameState(data.gameState);
+        this.showMessage(`Opponent scored ${data.points} points!`, 'info');
+    }
+    
+    handleOpponentTurnPassed() {
+        this.switchTurns();
+        this.showMessage('Opponent passed their turn', 'info');
+    }
+    
     async checkWord() {
         const wordInput = document.getElementById('word-to-check');
         const word = wordInput.value.trim().toUpperCase();
@@ -492,7 +784,21 @@ class ScrabbleGame {
     }
     
     passTurn() {
+        if (this.isMultiplayer && !this.isMyTurn) {
+            this.showMessage("It's not your turn!", 'error');
+            return;
+        }
+        
         this.returnPlacedTiles();
+        
+        if (this.isMultiplayer) {
+            this.switchTurns();
+            this.sendMessage({
+                type: 'turnPassed',
+                gameState: this.getGameState()
+            });
+        }
+        
         this.showMessage('Turn passed', 'info');
     }
     
@@ -606,6 +912,11 @@ class ScrabbleGame {
     updateDisplay() {
         document.getElementById('score').textContent = this.score;
         document.getElementById('tiles-left').textContent = this.tileBag.length;
+        
+        if (this.isMultiplayer) {
+            document.getElementById('opponent-score-value').textContent = this.opponentScore;
+            this.updateTurnDisplay();
+        }
     }
     
     showMessage(text, type) {

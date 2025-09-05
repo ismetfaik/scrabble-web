@@ -352,3 +352,139 @@ button:disabled {
 .cancel-btn:hover {
     background-color: #c82333;
 }
+
+/* Multiplayer UI Styles */
+.multiplayer-controls {
+    margin-bottom: 20px;
+}
+
+.game-mode-selector {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+.mode-btn {
+    padding: 10px 20px;
+    font-size: 16px;
+    font-weight: bold;
+    border: 2px solid #8B4513;
+    border-radius: 5px;
+    cursor: pointer;
+    background-color: #f5f5dc;
+    color: #8B4513;
+    transition: all 0.3s;
+}
+
+.mode-btn.active {
+    background-color: #8B4513;
+    color: white;
+}
+
+.mode-btn:hover {
+    background-color: #A0522D;
+    color: white;
+}
+
+.multiplayer-setup {
+    text-align: center;
+    padding: 20px;
+    background-color: #f0f0f0;
+    border-radius: 8px;
+    margin-bottom: 15px;
+}
+
+.connection-options {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    align-items: center;
+    margin-bottom: 15px;
+}
+
+.join-game {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+#game-id-input {
+    padding: 8px 12px;
+    font-size: 16px;
+    border: 2px solid #8B4513;
+    border-radius: 5px;
+    width: 150px;
+    text-transform: uppercase;
+    text-align: center;
+}
+
+.game-link {
+    margin: 15px 0;
+    padding: 15px;
+    background-color: #e8f4fd;
+    border-radius: 5px;
+    border: 1px solid #bee5eb;
+}
+
+.game-link p {
+    margin-bottom: 10px;
+    font-weight: bold;
+    color: #0c5460;
+}
+
+.link-container {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+#share-link {
+    flex: 1;
+    padding: 8px 12px;
+    font-size: 14px;
+    border: 1px solid #bee5eb;
+    border-radius: 3px;
+    background-color: white;
+}
+
+.connection-status {
+    font-weight: bold;
+    padding: 10px;
+    border-radius: 5px;
+    min-height: 20px;
+}
+
+.current-player {
+    font-weight: bold;
+    color: #8B4513;
+    margin-right: 20px;
+}
+
+.opponent-score {
+    color: #8B4513;
+    font-weight: bold;
+}
+
+@media (max-width: 768px) {
+    .connection-options {
+        align-items: stretch;
+    }
+    
+    .join-game {
+        flex-direction: column;
+    }
+    
+    .link-container {
+        flex-direction: column;
+    }
+    
+    #share-link {
+        margin-bottom: 10px;
+    }
+    
+    .game-mode-selector {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
