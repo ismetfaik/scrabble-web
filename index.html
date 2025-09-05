@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Scrabble</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Web Scrabble</h1>
+            <div class="game-info">
+                <div class="score">Score: <span id="score">0</span></div>
+                <div class="tiles-left">Tiles left: <span id="tiles-left">100</span></div>
+            </div>
+        </header>
+        
+        <main>
+            <div class="game-board-container">
+                <div id="game-board" class="game-board"></div>
+            </div>
+            
+            <div class="game-controls">
+                <div class="player-rack">
+                    <div class="rack-title">Your tiles:</div>
+                    <div id="player-rack" class="rack"></div>
+                </div>
+                
+                <div class="action-buttons">
+                    <button id="submit-word">Submit Word</button>
+                    <button id="pass-turn">Pass Turn</button>
+                    <button id="shuffle-rack">Shuffle</button>
+                    <button id="new-game">New Game</button>
+                </div>
+                
+                <div class="word-input">
+                    <input type="text" id="word-to-check" placeholder="Check word validity">
+                    <button id="check-word">Check Word</button>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <script src="script.js"></script>
+</body>
+</html>

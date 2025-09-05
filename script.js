@@ -1,0 +1,492 @@
+class ScrabbleGame {
+    constructor() {
+        this.board = Array(15).fill(null).map(() => Array(15).fill(null));
+        this.tileBag = this.initializeTileBag();
+        this.playerRack = [];
+        this.score = 0;
+        this.selectedTile = null;
+        this.selectedCell = null;
+        this.placedTiles = [];
+        
+        this.letterValues = {
+            'A': 1, 'B': 3, 'C': 3, 'D': 2, 'E': 1, 'F': 4, 'G': 2, 'H': 4, 'I': 1,
+            'J': 8, 'K': 5, 'L': 1, 'M': 3, 'N': 1, 'O': 1, 'P': 3, 'Q': 10, 'R': 1,
+            'S': 1, 'T': 1, 'U': 1, 'V': 4, 'W': 4, 'X': 8, 'Y': 4, 'Z': 10, ' ': 0
+        };
+        
+        this.premiumSquares = this.initializePremiumSquares();
+        
+        this.init();
+    }
+    
+    initializeTileBag() {
+        const tiles = [];
+        const distribution = {
+            'A': 9, 'B': 2, 'C': 2, 'D': 4, 'E': 12, 'F': 2, 'G': 3, 'H': 2, 'I': 9,
+            'J': 1, 'K': 1, 'L': 4, 'M': 2, 'N': 6, 'O': 8, 'P': 2, 'Q': 1, 'R': 6,
+            'S': 4, 'T': 6, 'U': 4, 'V': 2, 'W': 2, 'X': 1, 'Y': 2, 'Z': 1, ' ': 2
+        };
+        
+        for (const [letter, count] of Object.entries(distribution)) {
+            for (let i = 0; i < count; i++) {
+                tiles.push(letter);
+            }
+        }
+        
+        return this.shuffle(tiles);
+    }
+    
+    initializePremiumSquares() {
+        const premiums = {};
+        
+        const tripleWord = [[0,0], [0,7], [0,14], [7,0], [7,14], [14,0], [14,7], [14,14]];
+        const doubleWord = [
+            [1,1], [2,2], [3,3], [4,4], [1,13], [2,12], [3,11], [4,10],
+            [10,4], [11,3], [12,2], [13,1], [10,10], [11,11], [12,12], [13,13]
+        ];
+        const tripleLetter = [
+            [1,5], [1,9], [5,1], [5,5], [5,9], [5,13], [9,1], [9,5], [9,9], [9,13], [13,5], [13,9]
+        ];
+        const doubleLetter = [
+            [0,3], [0,11], [2,6], [2,8], [3,0], [3,7], [3,14], [6,2], [6,6], [6,8], [6,12],
+            [7,3], [7,11], [8,2], [8,6], [8,8], [8,12], [11,0], [11,7], [11,14], [12,6], [12,8], [14,3], [14,11]
+        ];
+        
+        tripleWord.forEach(([row, col]) => premiums[`${row}-${col}`] = 'TW');
+        doubleWord.forEach(([row, col]) => premiums[`${row}-${col}`] = 'DW');
+        tripleLetter.forEach(([row, col]) => premiums[`${row}-${col}`] = 'TL');
+        doubleLetter.forEach(([row, col]) => premiums[`${row}-${col}`] = 'DL');
+        premiums['7-7'] = 'STAR';
+        
+        return premiums;
+    }
+    
+    shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+    
+    init() {
+        this.createBoard();
+        this.fillPlayerRack();
+        this.setupEventListeners();
+        this.updateDisplay();
+    }
+    
+    createBoard() {
+        const boardElement = document.getElementById('game-board');
+        boardElement.innerHTML = '';
+        
+        for (let row = 0; row < 15; row++) {
+            for (let col = 0; col < 15; col++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.dataset.row = row;
+                cell.dataset.col = col;
+                
+                const premium = this.premiumSquares[`${row}-${col}`];
+                if (premium) {
+                    switch (premium) {
+                        case 'TW':
+                            cell.classList.add('triple-word');
+                            cell.textContent = '3W';
+                            break;
+                        case 'DW':
+                            cell.classList.add('double-word');
+                            cell.textContent = '2W';
+                            break;
+                        case 'TL':
+                            cell.classList.add('triple-letter');
+                            cell.textContent = '3L';
+                            break;
+                        case 'DL':
+                            cell.classList.add('double-letter');
+                            cell.textContent = '2L';
+                            break;
+                        case 'STAR':
+                            cell.classList.add('center-star');
+                            cell.textContent = '★';
+                            break;
+                    }
+                }
+                
+                cell.addEventListener('click', () => this.onCellClick(row, col));
+                boardElement.appendChild(cell);
+            }
+        }
+    }
+    
+    fillPlayerRack() {
+        while (this.playerRack.length < 7 && this.tileBag.length > 0) {
+            this.playerRack.push(this.tileBag.pop());
+        }
+        this.renderPlayerRack();
+    }
+    
+    renderPlayerRack() {
+        const rackElement = document.getElementById('player-rack');
+        rackElement.innerHTML = '';
+        
+        this.playerRack.forEach((letter, index) => {
+            const tile = document.createElement('div');
+            tile.className = 'tile';
+            tile.dataset.index = index;
+            tile.innerHTML = `
+                <span class="letter">${letter === ' ' ? '?' : letter}</span>
+                <span class="points">${this.letterValues[letter]}</span>
+            `;
+            tile.addEventListener('click', () => this.onTileClick(index));
+            rackElement.appendChild(tile);
+        });
+    }
+    
+    onTileClick(index) {
+        if (this.selectedTile !== null) {
+            document.querySelectorAll('.tile')[this.selectedTile].classList.remove('selected');
+        }
+        
+        if (this.selectedTile === index) {
+            this.selectedTile = null;
+        } else {
+            this.selectedTile = index;
+            document.querySelectorAll('.tile')[index].classList.add('selected');
+        }
+    }
+    
+    onCellClick(row, col) {
+        if (this.selectedTile !== null && !this.board[row][col]) {
+            this.placeTile(row, col, this.selectedTile);
+        } else if (this.board[row][col] && this.placedTiles.some(tile => tile.row === row && tile.col === col)) {
+            this.removeTile(row, col);
+        }
+    }
+    
+    placeTile(row, col, tileIndex) {
+        const letter = this.playerRack[tileIndex];
+        
+        this.board[row][col] = letter;
+        this.placedTiles.push({
+            row: row,
+            col: col,
+            letter: letter,
+            originalIndex: tileIndex
+        });
+        
+        this.playerRack.splice(tileIndex, 1);
+        
+        this.updateBoardDisplay();
+        this.renderPlayerRack();
+        this.selectedTile = null;
+    }
+    
+    removeTile(row, col) {
+        const tileData = this.placedTiles.find(tile => tile.row === row && tile.col === col);
+        if (tileData) {
+            this.board[row][col] = null;
+            this.playerRack.push(tileData.letter);
+            this.placedTiles = this.placedTiles.filter(tile => !(tile.row === row && tile.col === col));
+            
+            this.updateBoardDisplay();
+            this.renderPlayerRack();
+        }
+    }
+    
+    updateBoardDisplay() {
+        const cells = document.querySelectorAll('.cell');
+        cells.forEach(cell => {
+            const row = parseInt(cell.dataset.row);
+            const col = parseInt(cell.dataset.col);
+            const letter = this.board[row][col];
+            
+            if (letter) {
+                cell.innerHTML = `
+                    <div class="tile">
+                        <span class="letter">${letter === ' ' ? '?' : letter}</span>
+                        <span class="points">${this.letterValues[letter]}</span>
+                    </div>
+                `;
+                cell.classList.add('occupied');
+                
+                if (this.placedTiles.some(tile => tile.row === row && tile.col === col)) {
+                    cell.classList.add('preview');
+                }
+            } else {
+                const premium = this.premiumSquares[`${row}-${col}`];
+                cell.classList.remove('occupied', 'preview');
+                if (premium) {
+                    switch (premium) {
+                        case 'TW':
+                            cell.textContent = '3W';
+                            break;
+                        case 'DW':
+                            cell.textContent = '2W';
+                            break;
+                        case 'TL':
+                            cell.textContent = '3L';
+                            break;
+                        case 'DL':
+                            cell.textContent = '2L';
+                            break;
+                        case 'STAR':
+                            cell.textContent = '★';
+                            break;
+                    }
+                } else {
+                    cell.textContent = '';
+                }
+            }
+        });
+    }
+    
+    setupEventListeners() {
+        document.getElementById('submit-word').addEventListener('click', () => this.submitWord());
+        document.getElementById('pass-turn').addEventListener('click', () => this.passTurn());
+        document.getElementById('shuffle-rack').addEventListener('click', () => this.shuffleRack());
+        document.getElementById('new-game').addEventListener('click', () => this.newGame());
+        document.getElementById('check-word').addEventListener('click', () => this.checkWord());
+    }
+    
+    async submitWord() {
+        if (this.placedTiles.length === 0) {
+            this.showMessage('Please place at least one tile!', 'error');
+            return;
+        }
+        
+        const words = this.getFormedWords();
+        if (words.length === 0) {
+            this.showMessage('No valid words formed!', 'error');
+            return;
+        }
+        
+        let allWordsValid = true;
+        for (const word of words) {
+            if (word.word.length > 1 && !(await this.isValidWord(word.word))) {
+                this.showMessage(`"${word.word}" is not a valid word!`, 'error');
+                allWordsValid = false;
+                break;
+            }
+        }
+        
+        if (allWordsValid) {
+            const points = this.calculateScore(words);
+            this.score += points;
+            
+            this.placedTiles = [];
+            this.fillPlayerRack();
+            this.updateDisplay();
+            
+            this.showMessage(`Word submitted! +${points} points`, 'success');
+        }
+    }
+    
+    getFormedWords() {
+        const words = [];
+        const visited = new Set();
+        
+        for (const tile of this.placedTiles) {
+            const horizontal = this.getWordFromPosition(tile.row, tile.col, 'horizontal');
+            const vertical = this.getWordFromPosition(tile.row, tile.col, 'vertical');
+            
+            if (horizontal.word.length > 1 && !visited.has(`h-${horizontal.startRow}-${horizontal.startCol}`)) {
+                words.push(horizontal);
+                visited.add(`h-${horizontal.startRow}-${horizontal.startCol}`);
+            }
+            
+            if (vertical.word.length > 1 && !visited.has(`v-${vertical.startRow}-${vertical.startCol}`)) {
+                words.push(vertical);
+                visited.add(`v-${vertical.startRow}-${vertical.startCol}`);
+            }
+        }
+        
+        return words;
+    }
+    
+    getWordFromPosition(row, col, direction) {
+        const isHorizontal = direction === 'horizontal';
+        let startRow = row, startCol = col;
+        let endRow = row, endCol = col;
+        
+        while (startRow >= 0 && startCol >= 0 && this.board[startRow][startCol]) {
+            if (isHorizontal) {
+                startCol--;
+            } else {
+                startRow--;
+            }
+        }
+        
+        if (isHorizontal) {
+            startCol++;
+        } else {
+            startRow++;
+        }
+        
+        while (endRow < 15 && endCol < 15 && this.board[endRow][endCol]) {
+            if (isHorizontal) {
+                endCol++;
+            } else {
+                endRow++;
+            }
+        }
+        
+        if (isHorizontal) {
+            endCol--;
+        } else {
+            endRow--;
+        }
+        
+        let word = '';
+        const positions = [];
+        
+        if (isHorizontal) {
+            for (let c = startCol; c <= endCol; c++) {
+                word += this.board[row][c];
+                positions.push({row: row, col: c});
+            }
+        } else {
+            for (let r = startRow; r <= endRow; r++) {
+                word += this.board[r][col];
+                positions.push({row: r, col: col});
+            }
+        }
+        
+        return {
+            word: word,
+            startRow: startRow,
+            startCol: startCol,
+            positions: positions
+        };
+    }
+    
+    calculateScore(words) {
+        let totalScore = 0;
+        let wordMultiplier = 1;
+        
+        for (const wordData of words) {
+            let wordScore = 0;
+            let currentWordMultiplier = 1;
+            
+            for (const pos of wordData.positions) {
+                const letter = this.board[pos.row][pos.col];
+                let letterScore = this.letterValues[letter];
+                
+                const isNewTile = this.placedTiles.some(tile => tile.row === pos.row && tile.col === pos.col);
+                if (isNewTile) {
+                    const premium = this.premiumSquares[`${pos.row}-${pos.col}`];
+                    if (premium === 'DL') {
+                        letterScore *= 2;
+                    } else if (premium === 'TL') {
+                        letterScore *= 3;
+                    } else if (premium === 'DW' || premium === 'STAR') {
+                        currentWordMultiplier *= 2;
+                    } else if (premium === 'TW') {
+                        currentWordMultiplier *= 3;
+                    }
+                }
+                
+                wordScore += letterScore;
+            }
+            
+            totalScore += wordScore * currentWordMultiplier;
+        }
+        
+        if (this.placedTiles.length === 7) {
+            totalScore += 50;
+        }
+        
+        return totalScore;
+    }
+    
+    async isValidWord(word) {
+        try {
+            const response = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${word.toLowerCase()}`);
+            return response.ok;
+        } catch (error) {
+            console.error('Dictionary API error:', error);
+            return true;
+        }
+    }
+    
+    async checkWord() {
+        const wordInput = document.getElementById('word-to-check');
+        const word = wordInput.value.trim().toUpperCase();
+        
+        if (!word) {
+            this.showMessage('Please enter a word to check!', 'error');
+            return;
+        }
+        
+        const isValid = await this.isValidWord(word);
+        if (isValid) {
+            this.showMessage(`"${word}" is a valid word!`, 'success');
+        } else {
+            this.showMessage(`"${word}" is not a valid word!`, 'error');
+        }
+        
+        wordInput.value = '';
+    }
+    
+    passTurn() {
+        this.returnPlacedTiles();
+        this.showMessage('Turn passed', 'info');
+    }
+    
+    returnPlacedTiles() {
+        for (const tile of this.placedTiles) {
+            this.board[tile.row][tile.col] = null;
+            this.playerRack.push(tile.letter);
+        }
+        this.placedTiles = [];
+        this.updateBoardDisplay();
+        this.renderPlayerRack();
+    }
+    
+    shuffleRack() {
+        this.playerRack = this.shuffle(this.playerRack);
+        this.renderPlayerRack();
+        this.showMessage('Rack shuffled!', 'info');
+    }
+    
+    newGame() {
+        this.board = Array(15).fill(null).map(() => Array(15).fill(null));
+        this.tileBag = this.initializeTileBag();
+        this.playerRack = [];
+        this.score = 0;
+        this.selectedTile = null;
+        this.placedTiles = [];
+        
+        this.updateBoardDisplay();
+        this.fillPlayerRack();
+        this.updateDisplay();
+        this.showMessage('New game started!', 'success');
+    }
+    
+    updateDisplay() {
+        document.getElementById('score').textContent = this.score;
+        document.getElementById('tiles-left').textContent = this.tileBag.length;
+    }
+    
+    showMessage(text, type) {
+        const existingMessage = document.querySelector('.message');
+        if (existingMessage) {
+            existingMessage.remove();
+        }
+        
+        const message = document.createElement('div');
+        message.className = `message ${type}`;
+        message.textContent = text;
+        document.body.appendChild(message);
+        
+        setTimeout(() => {
+            if (message.parentNode) {
+                message.remove();
+            }
+        }, 3000);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    new ScrabbleGame();
+});
