@@ -422,13 +422,54 @@ class ScrabbleGame {
     }
     
     async isValidWord(word) {
+        const wordLower = word.toLowerCase();
+        
+        if (this.isCommonWord(wordLower)) {
+            return true;
+        }
+        
         try {
-            const response = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${word.toLowerCase()}`);
+            const response = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${wordLower}`);
             return response.ok;
         } catch (error) {
             console.error('Dictionary API error:', error);
-            return true;
+            return this.isLikelyValidWord(wordLower);
         }
+    }
+    
+    isCommonWord(word) {
+        const commonWords = new Set([
+            'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
+            'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 
+            'september', 'october', 'november', 'december',
+            'spring', 'summer', 'autumn', 'winter', 'fall',
+            'north', 'south', 'east', 'west', 'northeast', 'northwest', 'southeast', 'southwest',
+            'america', 'europe', 'asia', 'africa', 'australia', 'antarctica',
+            'christmas', 'easter', 'halloween', 'thanksgiving',
+            'internet', 'website', 'email', 'computer', 'laptop', 'smartphone', 'tablet',
+            'covid', 'pandemic', 'vaccine', 'antibody', 'virus', 'bacteria',
+            'okay', 'ok', 'yeah', 'nah', 'wow', 'hey', 'hi', 'bye', 'goodbye',
+            'mr', 'mrs', 'ms', 'dr', 'prof', 'jr', 'sr',
+            'usa', 'uk', 'eu', 'un', 'nato', 'fbi', 'cia', 'nasa', 'fda',
+            'app', 'apps', 'blog', 'blogs', 'wifi', 'bluetooth', 'gps',
+            'tv', 'dvd', 'cd', 'mp3', 'jpeg', 'pdf', 'html', 'css', 'js'
+        ]);
+        
+        return commonWords.has(word);
+    }
+    
+    isLikelyValidWord(word) {
+        if (word.length < 2) return false;
+        if (word.length > 15) return false;
+        
+        const hasValidPattern = /^[a-z]+$/.test(word);
+        if (!hasValidPattern) return false;
+        
+        const hasVowel = /[aeiou]/.test(word);
+        const consonantClusters = /[bcdfghjklmnpqrstvwxyz]{4,}/.test(word);
+        const repeatedLetters = /(.)\1{3,}/.test(word);
+        
+        return hasVowel && !consonantClusters && !repeatedLetters;
     }
     
     async checkWord() {
