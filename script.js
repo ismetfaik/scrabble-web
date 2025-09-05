@@ -563,8 +563,9 @@ class ScrabbleGame {
             });
             
             this.peer.on('error', (err) => {
-                console.error('Peer error:', err);
-                this.updateConnectionStatus('Connection error: ' + err.message);
+                console.error('Host peer error:', err);
+                console.error('Host Game ID was:', this.gameId);
+                this.updateConnectionStatus('Host connection error: ' + err.message);
             });
             
         } catch (error) {
@@ -603,8 +604,9 @@ class ScrabbleGame {
             });
             
             this.peer.on('error', (err) => {
-                console.error('Peer error:', err);
-                this.updateConnectionStatus('Connection error: ' + err.message);
+                console.error('Guest peer error:', err);
+                console.error('Guest trying to connect to Game ID:', gameId);
+                this.updateConnectionStatus('Guest connection error: ' + err.message + ' (trying to connect to: ' + gameId + ')');
             });
             
         } catch (error) {
@@ -732,7 +734,13 @@ class ScrabbleGame {
     }
     
     generateGameId() {
-        return Math.random().toString(36).substring(2, 8).toUpperCase();
+        // Generate a simpler, more reliable Game ID
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        let result = '';
+        for (let i = 0; i < 6; i++) {
+            result += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        return result;
     }
     
     showGameLink() {
@@ -765,6 +773,25 @@ class ScrabbleGame {
         if (gameId) {
             document.getElementById('game-id-input').value = gameId;
             this.switchToMultiplayer();
+            
+            // Show a message to help user understand what to do
+            this.updateConnectionStatus(`Game ID "${gameId}" detected from shared link! Enter your name and click "Join Game" to connect.`);
+            
+            // Focus on name input and enhance the UI
+            const nameInput = document.getElementById('player-name-input');
+            if (nameInput) {
+                nameInput.focus();
+                nameInput.placeholder = 'Enter your name to join the game';
+                nameInput.style.borderColor = '#28a745';
+                nameInput.style.borderWidth = '3px';
+            }
+            
+            // Highlight the join button
+            const joinButton = document.getElementById('join-game-btn');
+            if (joinButton) {
+                joinButton.style.backgroundColor = '#28a745';
+                joinButton.textContent = 'Join Game (Ready!)';
+            }
         }
     }
     
