@@ -7,6 +7,7 @@ class ScrabbleGame {
         this.selectedTile = null;
         this.selectedCell = null;
         this.placedTiles = [];
+        this.draggedTile = null;
         
         this.letterValues = {
             'A': 1, 'B': 3, 'C': 3, 'D': 2, 'E': 1, 'F': 4, 'G': 2, 'H': 4, 'I': 1,
@@ -114,6 +115,8 @@ class ScrabbleGame {
                 }
                 
                 cell.addEventListener('click', () => this.onCellClick(row, col));
+                cell.addEventListener('dragover', (e) => this.onDragOver(e));
+                cell.addEventListener('drop', (e) => this.onDrop(e, row, col));
                 boardElement.appendChild(cell);
             }
         }
@@ -138,7 +141,12 @@ class ScrabbleGame {
                 <span class="letter">${letter === ' ' ? '?' : letter}</span>
                 <span class="points">${this.letterValues[letter]}</span>
             `;
+            tile.draggable = true;
             tile.addEventListener('click', () => this.onTileClick(index));
+            tile.addEventListener('dragstart', (e) => this.onDragStart(e, index, 'rack'));
+            tile.addEventListener('dragend', (e) => this.onDragEnd(e));
+            tile.addEventListener('dragover', (e) => this.onDragOverRack(e));
+            tile.addEventListener('drop', (e) => this.onDropRack(e, index));
             rackElement.appendChild(tile);
         });
     }
@@ -164,14 +172,23 @@ class ScrabbleGame {
         }
     }
     
-    placeTile(row, col, tileIndex) {
+    async placeTile(row, col, tileIndex) {
         const letter = this.playerRack[tileIndex];
+        let actualLetter = letter;
         
-        this.board[row][col] = letter;
+        if (letter === ' ') {
+            actualLetter = await this.selectJokerLetter();
+            if (!actualLetter) {
+                return;
+            }
+        }
+        
+        this.board[row][col] = actualLetter;
         this.placedTiles.push({
             row: row,
             col: col,
-            letter: letter,
+            letter: actualLetter,
+            isJoker: letter === ' ',
             originalIndex: tileIndex
         });
         
@@ -186,7 +203,7 @@ class ScrabbleGame {
         const tileData = this.placedTiles.find(tile => tile.row === row && tile.col === col);
         if (tileData) {
             this.board[row][col] = null;
-            this.playerRack.push(tileData.letter);
+            this.playerRack.push(tileData.isJoker ? ' ' : tileData.letter);
             this.placedTiles = this.placedTiles.filter(tile => !(tile.row === row && tile.col === col));
             
             this.updateBoardDisplay();
@@ -202,10 +219,14 @@ class ScrabbleGame {
             const letter = this.board[row][col];
             
             if (letter) {
+                const tileData = this.placedTiles.find(tile => tile.row === row && tile.col === col);
+                const isJoker = tileData && tileData.isJoker;
+                const pointValue = isJoker ? 0 : this.letterValues[letter];
+                
                 cell.innerHTML = `
-                    <div class="tile">
-                        <span class="letter">${letter === ' ' ? '?' : letter}</span>
-                        <span class="points">${this.letterValues[letter]}</span>
+                    <div class="tile${isJoker ? ' joker' : ''}">
+                        <span class="letter">${letter}</span>
+                        <span class="points">${pointValue}</span>
                     </div>
                 `;
                 cell.classList.add('occupied');
@@ -370,7 +391,8 @@ class ScrabbleGame {
             
             for (const pos of wordData.positions) {
                 const letter = this.board[pos.row][pos.col];
-                let letterScore = this.letterValues[letter];
+                const tileData = this.placedTiles.find(tile => tile.row === pos.row && tile.col === pos.col);
+                let letterScore = (tileData && tileData.isJoker) ? 0 : this.letterValues[letter];
                 
                 const isNewTile = this.placedTiles.some(tile => tile.row === pos.row && tile.col === pos.col);
                 if (isNewTile) {
@@ -461,6 +483,83 @@ class ScrabbleGame {
         this.fillPlayerRack();
         this.updateDisplay();
         this.showMessage('New game started!', 'success');
+    }
+    
+    onDragStart(e, index, source = 'board') {
+        this.draggedTile = index;
+        this.dragSource = source;
+        e.dataTransfer.effectAllowed = 'move';
+        e.target.style.opacity = '0.5';
+    }
+    
+    onDragEnd(e) {
+        e.target.style.opacity = '1';
+        this.draggedTile = null;
+        this.dragSource = null;
+    }
+    
+    onDragOver(e) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+    }
+    
+    async onDrop(e, row, col) {
+        e.preventDefault();
+        if (this.draggedTile !== null && this.dragSource === 'rack' && !this.board[row][col]) {
+            await this.placeTile(row, col, this.draggedTile);
+        }
+    }
+    
+    onDragOverRack(e) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+    }
+    
+    onDropRack(e, targetIndex) {
+        e.preventDefault();
+        if (this.draggedTile !== null && this.dragSource === 'rack' && this.draggedTile !== targetIndex) {
+            const draggedLetter = this.playerRack[this.draggedTile];
+            this.playerRack.splice(this.draggedTile, 1);
+            
+            const adjustedTargetIndex = this.draggedTile < targetIndex ? targetIndex - 1 : targetIndex;
+            this.playerRack.splice(adjustedTargetIndex, 0, draggedLetter);
+            
+            this.renderPlayerRack();
+        }
+    }
+    
+    async selectJokerLetter() {
+        return new Promise((resolve) => {
+            const modal = document.createElement('div');
+            modal.className = 'joker-modal';
+            modal.innerHTML = `
+                <div class="joker-content">
+                    <h3>Select letter for joker tile:</h3>
+                    <div class="letter-grid">
+                        ${Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ').map(letter => 
+                            `<button class="letter-btn" data-letter="${letter}">${letter}</button>`
+                        ).join('')}
+                    </div>
+                    <button class="cancel-btn">Cancel</button>
+                </div>
+            `;
+            
+            document.body.appendChild(modal);
+            
+            modal.addEventListener('click', (e) => {
+                if (e.target.classList.contains('letter-btn')) {
+                    const selectedLetter = e.target.dataset.letter;
+                    document.body.removeChild(modal);
+                    resolve(selectedLetter);
+                } else if (e.target.classList.contains('cancel-btn')) {
+                    document.body.removeChild(modal);
+                    resolve(null);
+                } else if (e.target === modal) {
+                    document.body.removeChild(modal);
+                    resolve(null);
+                }
+            });
+        });
     }
     
     updateDisplay() {
