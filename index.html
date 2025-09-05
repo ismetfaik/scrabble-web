@@ -16,6 +16,10 @@
                     <button id="multiplayer-btn" class="mode-btn">Multiplayer</button>
                 </div>
                 <div class="multiplayer-setup" id="multiplayer-setup" style="display: none;">
+                    <div class="player-name-setup">
+                        <label for="player-name-input">Your Name:</label>
+                        <input type="text" id="player-name-input" placeholder="Enter your name" maxlength="15">
+                    </div>
                     <div class="connection-options">
                         <button id="host-game-btn">Host Game</button>
                         <div class="join-game">
@@ -35,8 +39,8 @@
             </div>
             <div class="game-info">
                 <div class="current-player" id="current-player" style="display: none;">Turn: <span id="player-turn">You</span></div>
-                <div class="score">Score: <span id="score">0</span></div>
-                <div class="opponent-score" id="opponent-score" style="display: none;">Opponent: <span id="opponent-score-value">0</span></div>
+                <div class="score"><span id="player-name">You</span>: <span id="score">0</span></div>
+                <div class="opponent-score" id="opponent-score" style="display: none;"><span id="opponent-name">Opponent</span>: <span id="opponent-score-value">0</span></div>
                 <div class="tiles-left">Tiles left: <span id="tiles-left">100</span></div>
             </div>
         </header>

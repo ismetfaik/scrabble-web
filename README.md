@@ -68,8 +68,17 @@ A browser-based Scrabble game with single-player mode and online dictionary supp
 - **Connection Handling:** Graceful handling of disconnections and errors
 
 ## Future Enhancements (Version 3.0+)
-- Tournament mode with multiple players
-- Spectator mode
-- Chat functionality during games
-- Persistent game statistics
-- AI opponent for single-player practice
+- **Multi-player support (3-5 players)** - Extend beyond 2-player games
+- Tournament mode with brackets
+- Spectator mode for watching games
+- In-game chat functionality
+- Persistent game statistics and player profiles
+- AI opponent with difficulty levels for single-player practice
+- Game replay system
+- Custom game rules and board layouts
+
+## Known Limitations (Current Version)
+- Maximum 2 players per game
+- No persistent game history
+- Requires manual Game ID sharing for connections
+- No reconnection handling for dropped connections

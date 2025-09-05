@@ -19,6 +19,8 @@ class ScrabbleGame {
         this.playerId = 'player1'; // this player's ID
         this.opponentScore = 0;
         this.isMyTurn = true;
+        this.playerName = 'You';
+        this.opponentName = 'Opponent';
         
         this.letterValues = {
             'A': 1, 'B': 3, 'C': 3, 'D': 2, 'E': 1, 'F': 4, 'G': 2, 'H': 4, 'I': 1,
@@ -528,6 +530,13 @@ class ScrabbleGame {
     }
     
     async hostGame() {
+        const nameInput = document.getElementById('player-name-input').value.trim();
+        if (!nameInput) {
+            this.showMessage('Please enter your name first!', 'error');
+            return;
+        }
+        
+        this.playerName = nameInput;
         this.gameId = this.generateGameId();
         this.isHost = true;
         this.isMultiplayer = true;
@@ -566,11 +575,19 @@ class ScrabbleGame {
     
     async joinGame() {
         const gameId = document.getElementById('game-id-input').value.trim();
+        const nameInput = document.getElementById('player-name-input').value.trim();
+        
         if (!gameId) {
             this.showMessage('Please enter a game ID', 'error');
             return;
         }
         
+        if (!nameInput) {
+            this.showMessage('Please enter your name first!', 'error');
+            return;
+        }
+        
+        this.playerName = nameInput;
         this.isMultiplayer = true;
         this.isHost = false;
         this.playerId = 'player2';
@@ -599,6 +616,13 @@ class ScrabbleGame {
     setupConnectionHandlers() {
         this.connection.on('open', () => {
             this.updateConnectionStatus('Connected! Game starting...');
+            
+            // Exchange player names
+            this.sendMessage({
+                type: 'playerName',
+                playerName: this.playerName
+            });
+            
             if (!this.isHost) {
                 this.startMultiplayerGame();
             }
@@ -633,6 +657,10 @@ class ScrabbleGame {
             case 'gameStarted':
                 this.syncInitialGameState(data.gameState);
                 break;
+            case 'playerName':
+                this.opponentName = data.playerName;
+                this.updateDisplay();
+                break;
         }
     }
     
@@ -654,9 +682,17 @@ class ScrabbleGame {
     syncInitialGameState(gameState) {
         this.board = gameState.board;
         this.tileBag = gameState.tileBag;
-        this.playerRack = gameState.opponentRack || [];
-        this.score = gameState.opponentScore || 0;
-        this.opponentScore = gameState.playerScore || 0;
+        
+        // Guest gets tiles from host's tileBag
+        if (!this.isHost) {
+            this.playerRack = [];
+            this.fillPlayerRack(); // Fill guest's rack from the synced tile bag
+            this.opponentScore = gameState.playerScore || 0;
+        } else {
+            // Host already has their tiles
+            this.opponentScore = 0;
+        }
+        
         this.currentPlayer = gameState.currentPlayer;
         this.isMyTurn = this.currentPlayer === this.playerId;
         
@@ -690,8 +726,8 @@ class ScrabbleGame {
             playerScore: this.score,
             opponentScore: this.opponentScore,
             currentPlayer: this.currentPlayer,
-            playerRack: this.playerId === 'player1' ? this.playerRack : null,
-            opponentRack: this.playerId === 'player2' ? this.playerRack : null
+            hostRack: this.isHost ? this.playerRack : null,
+            guestRack: !this.isHost ? this.playerRack : null
         };
     }
     
@@ -700,9 +736,20 @@ class ScrabbleGame {
     }
     
     showGameLink() {
-        const gameLink = `${window.location.origin}${window.location.pathname}?game=${this.gameId}`;
+        // For local testing, use the full current URL
+        let baseUrl;
+        if (window.location.protocol === 'file:') {
+            baseUrl = window.location.href.split('?')[0];
+        } else {
+            baseUrl = `${window.location.origin}${window.location.pathname}`;
+        }
+        
+        const gameLink = `${baseUrl}?game=${this.gameId}`;
         document.getElementById('share-link').value = gameLink;
         document.getElementById('game-link').style.display = 'block';
+        
+        // Also show just the Game ID for manual entry
+        this.updateConnectionStatus(`Game ID: ${this.gameId} - Share the link below or just the ID`);
     }
     
     copyGameLink() {
@@ -913,8 +960,12 @@ class ScrabbleGame {
         document.getElementById('score').textContent = this.score;
         document.getElementById('tiles-left').textContent = this.tileBag.length;
         
+        // Update player names
+        document.getElementById('player-name').textContent = this.playerName;
+        
         if (this.isMultiplayer) {
             document.getElementById('opponent-score-value').textContent = this.opponentScore;
+            document.getElementById('opponent-name').textContent = this.opponentName;
             this.updateTurnDisplay();
         }
     }

@@ -395,6 +395,27 @@ button:disabled {
     margin-bottom: 15px;
 }
 
+.player-name-setup {
+    margin-bottom: 15px;
+    text-align: center;
+}
+
+.player-name-setup label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: bold;
+    color: #8B4513;
+}
+
+#player-name-input {
+    padding: 8px 12px;
+    font-size: 16px;
+    border: 2px solid #8B4513;
+    border-radius: 5px;
+    width: 200px;
+    text-align: center;
+}
+
 .connection-options {
     display: flex;
     flex-direction: column;
